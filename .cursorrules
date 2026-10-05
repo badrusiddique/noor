@@ -1,0 +1,71 @@
+# .cursorrules - Noor
+
+Detail lives in sibling files: STATUS.md, ITERATIONS.md, IMPLEMENTATION.md, NEXT_STEPS.md, DECISIONS.md, CODE_REFERENCE.md, OPEN_QUESTIONS.md, TRANSFER.md (all in ~/.cursor/projects/noor/). Repo: ~/magento/learning/noor (remote https://github.com/badrusiddique/noor).
+
+## 1. Project name and goal
+
+Noor is a South Asian Quran reading app for Android and iOS, built from one Expo + React Native + TypeScript codebase, from a Claude Design handoff bundle (https://api.anthropic.com/v1/design/h/21btVc9NPNR83PcnjCkA7A). The default reader is a 15-line Indo-Pak style Mushaf page pager (Pakistani printed Mushaf look: gold double-rule border, ornate surah cartouche, basmala frame, Arabic-Indic numerals). Local-first: no backend, no login, no ads, no analytics, no notification permission on launch. Translation lives in a bottom peek drawer, always labelled with the scholar's name (default Kanzul Iman, Urdu). Zero hosting cost. Android-first public launch, iOS store deferred. Owner: Badru Siddique (GitHub badrusiddique). Quality bar set by the user: production-grade, "brutal and ruthless" manual QA, every Quran word must be correct, smooth (no lag).
+
+## 2. Tech stack (versions from repo package.json / session)
+
+- Expo SDK ~52.0.0 (lockfile resolved expo 52.0.49), React Native 0.76.9, React 18.3.1, new architecture on (`newArchEnabled: true`). SDK deliberately pinned (ADR-0010); do NOT bump majors casually.
+- TypeScript ^5.6.3 strict + noUncheckedIndexedAccess + exactOptionalPropertyTypes. Path alias `@/` = src/.
+- expo-router ~4.0.9 (file-based), zustand ^5.0.2 + react-native-mmkv ^3.2.0 (persist), @op-engineering/op-sqlite ^11.0.0 (primary DB, FTS5), expo-sqlite NOT installed (fallback only on paper), @gorhom/bottom-sheet ^5.0.6, react-native-pager-view 6.5.1, react-native-reanimated ~3.16.1, react-native-gesture-handler ~2.20.2, react-native-svg 15.8.0, @shopify/flash-list 1.7.3, react-native-screens ~4.4.0, react-native-track-player ^4.1.1 (installed, not yet used), i18n-js ^4.5.0 + expo-localization ~16.0.0, @sentry/react-native ^6.10.0 (installed, opt-in, not wired), react-native-exception-handler ^2.10.10, expo-dev-client ~5.0.20, expo-updates ~0.27.5 (installed, `updates.enabled:false`), react-native-web ~0.19.13, @expo/metro-runtime ~4.0.1, @expo/ngrok ^4.1.0.
+- Tooling: pnpm 9.14.4 (packageManager pin; the global pnpm on the old machine was 10.10.0 but switched to 9.14.4 inside the repo, verified), Node >=20 (session used v20.17.0 via nvm default; CI uses Node 20), ESLint ^9.14 flat config via FlatCompat + eslint-config-expo ~8.0.1, Prettier ^3.3.3, Jest ^29.7 + jest-expo ~52.0.0 (no tests exist yet), husky ^9.1.7 + lint-staged + commitlint (conventional), knip, madge, size-limit, tsx, better-sqlite3 ^11.5 + xml2js (build scripts), gh CLI 2.58.0.
+- Data/fonts: Tanzil (Uthmani text, translations, transliteration, CC-BY-3.0), api.quran.com v4 (chapter metadata), Amiri Quran v19 (Google Fonts CDN, SIL OFL) = active Mushaf font, Scheherazade New 4.500 = fallback, KFGQPC IndoPak = UNAVAILABLE.
+- CI/CD: GitHub Actions (ci, supply-chain, release-please v4, eas-build, eas-submit, e2e), EAS Build (project id a57d0dd9-ca31-4d18-af11-ce5389a6274d, owner badrusiddique).
+
+## 3. Already built (file level; on main = 6369653, tags v0.2.0 + v0.3.0)
+
+- Governance/docs: README.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md, LICENSE (MIT), CHANGELOG.md (release-please managed), docs/{BACKEND-HONESTY,KEYSTORE,QA-MATRIX,THIRD_PARTY_NOTICES}.md, docs/decisions/0001..0011 ADRs.
+- Config: app.config.ts, eas.json (development/preview/production), babel/metro/jest/eslint/prettier/tsconfig, .npmrc (public-hoist-pattern), commitlint.config.cjs, .husky/{pre-commit,commit-msg}, .gitleaks.toml, .github/{workflows x6, dependabot.yml, release-please-config.json, .release-please-manifest.json, CODEOWNERS, PR/issue templates}.
+- Data pipeline: db/schema.sql (canonical, 12+ tables, FTS5), data/sources.json, scripts/{build-db,verify-db,fetch-fonts,bundle-audio,render-assert}.ts + types.d.ts. `pnpm db:build` makes assets/db/quran.db (~14.9-15.6 MB, gitignored); `pnpm db:verify` = 19 golden assertions green.
+- App: app/{_layout,index,+not-found}.tsx, app/reader/[page].tsx (+ .web.tsx stub), src/data/db/{client,client.web}.ts, src/data/queries/page.ts, src/state/{persist,reader}.ts, src/features/mushaf/{layout,useMushafPage,MushafLine,MushafPage,MushafPager(+.web),Cartouche,BasmalaCartouche,RukuMark,PageHeader,PageFooter}.tsx, src/theme/{tokens,themes,ThemeProvider,useTheme}.ts(x), src/i18n/{index.ts,en.json,ur.json} (empty dictionaries), src/lib/{assert,logger,perf,rtl}.ts, assets/images/{icon,adaptive-icon,splash,favicon}.png.
+- Releases: v0.2.0, v0.3.0 published on GitHub (v0.1.0 tag was never created).
+
+## 4. Partially built (done vs missing)
+
+- Phase 1c + 2 beta (branch feat/phase-1c-2beta-visual-chrome, commit 94931cb, PR #34 OPEN, CI green, NOT merged, NOT verified on device): DONE in branch = useFonts in app/_layout.tsx, render text_uthmani, Amiri Quran font, PageBorder.tsx, ornate Cartouche/BasmalaCartouche/PageHeader/PageFooter. MISSING = real IndoPak font + text, verses.line_no (still sequential placeholder, so lines are one-verse-per-line and NOT the true 15-line layout), render-and-assert (skipped), per-verse text-integrity verification vs a second source, device visual QA against the user's reference photo, RukuMark placement, tuning LINE_HEIGHT_RATIO.
+- Mushaf reader (Phase 2): pager/RTL/cache/store work; fidelity depends on the above. On main it renders text_indopak (stripped) and never calls useFonts(); both fixed only on the PR #34 branch.
+- PR #34 unverified details: PageHeader shows an empty surah name on pages where no surah starts; Cartouche height is 1.8 x line band so the 15-band invariant may be broken on surah-start pages; neither was tested on device.
+- EAS release builds: eas.json prebuildCommand for fonts/db is likely wrong (see section 9).
+- release-please: works but release PR #25 (0.3.1) and dependabot PRs #36, #40 are open/stale.
+
+## 5. Not started
+
+Phase 3 nav (tabs, Home Resume card, Surah index, i18n strings en+ur) -> Phase 4 (verse long-press sheet, bookmarks, highlights, history, notes, share-as-text + deep link noor://reader/<page>?v=<s>:<a>) -> Phase 5 translation drawer (3 translations) -> Phase 6 search UI (FTS5 exists in DB) -> Phase 7 audio (track-player, multi-CDN, hifz play-to-end-of-page + repeat-N) -> Phase 8a Settings/Onboarding/crash log/Send Diagnostics -> Phase 8b Qibla -> Phase 9 hardening + Play Store ($25) launch v1.0.0. Also: user-data DB tables are in schema but no runtime code; Study mode; unit/E2E tests (none exist; Maestro flows absent); SSL pinning; a11y tests; visual regression; KEYSTORE procedure.
+
+## 6. Decisions already made - do not revisit
+
+See DECISIONS.md. Headlines: Expo+RN single codebase, $0 hosting, no backend; local-first, SQLite is source of truth, Zustand is cache; Mushaf is default reader, 15-line invariant, font size clamped never reflows (ADR-0004); translation in bottom drawer with scholar name; MVP translations = Kanzul Iman (default) + Maududi Tafhim + Saheeh International; reciters = Alafasy (default), Saad Al-Ghamdi, Abdul Basit Mujawwad; op-sqlite primary; react-native-track-player not expo-av; per-component RTL, never I18nManager.forceRTL (ADR-0006); expo-router; single-app repo (ADR-0001); Android first, no Apple $99 until traction (ADR-0011); no OTA updates (updates.enabled false); Sentry opt-in default off, local crash log default; no analytics SDK ever; dev client required (Expo Go unsupported); public repo, conventional commits, squash merges, release-please with draft releases published manually; branch protection on main (required check "Verify", linear history); dependabot ignores all semver-major; one PR per change, never push to main directly; user standing instruction: use subagents to save context.
+
+## 7. The exact next step
+
+1. Run the app from branch feat/phase-1c-2beta-visual-chrome on the user's Android phone (dev client APK already installed): `cd ~/magento/learning/noor && git checkout feat/phase-1c-2beta-visual-chrome && pnpm install && pnpm fonts:fetch && pnpm db:build && pnpm start --tunnel --clear`, open the dev client, scan QR, open Mushaf, compare to the user's Pakistani Mushaf reference photo, collect the user's feedback.
+2. Do NOT merge PR #34 until the user confirms visuals; then merge (squash), publish the release-please draft.
+3. Then address Arabic accuracy: build a per-verse integrity check (text_uthmani vs a second independent source, hashes in manifest) and source a true IndoPak font + IndoPak-orthography text, then real line_no via render-assert. Details: NEXT_STEPS.md.
+
+## 8. Constraints and patterns to follow
+
+- Never commit/push directly to main; branch -> PR -> wait for CI checks "Verify" and "Scan" -> `gh pr merge N --squash --delete-branch`. Commit messages: conventional commits with allowed scopes only (scope "build" was rejected by commitlint; use deps, mushaf, data, ci, theme, etc.). User memory: small commits, no AI co-author tags on commits, human-like messages, hyphens not em-dashes.
+- Pre-commit runs lint-staged (eslint --fix + prettier --write). Always run `pnpm typecheck && pnpm lint && pnpm format:check && pnpm madge` (and `pnpm db:build && pnpm db:verify` for data work) before pushing.
+- Fonts (*.ttf), assets/db/quran.db, assets/audio/**/*.mp3, data/cache/, data/manifest.json are gitignored and reproducible via `pnpm fonts:fetch`, `pnpm db:build`, `pnpm audio:bundle`. Never commit them. data/manifest.json is merged cooperatively by build-db/fetch-fonts/bundle-audio/render-assert (do not wipe it between scripts).
+- Colors/typography only via src/theme/tokens.ts (parchment #f7f3ec, mushafBg #f5ecd6, ink #1a1410, gold #b48a3a, goldLight #d4a85a, primaryTeal #1f6b6b, brandNavy #131f2a, nightBg #000000 OLED true black). Mushaf font via `mushafFont` token only.
+- Never log verse text; src/lib/logger.ts redacts surah:N/ayah:N. No new network destinations at runtime (only audio CDNs, Sentry if opted in). No analytics.
+- Mushaf Text: allowFontScaling=false, textBreakStrategy="simple", android_hyphenationFrequency="none", includeFontPadding:false. Pager layoutDirection="rtl", 5-page window.
+- Native modules (op-sqlite, mmkv, track-player) mean dev client only; web build is a design stub (client.web.ts, MushafPager.web.tsx, [page].web.tsx).
+- Sensitive operations were blocked by the permission system during the session (changing repo Actions permissions, bypass push to main); they require explicit user approval. User did the repo setting manually (Allow GitHub Actions to create and approve PRs).
+- Secrets: never write values. Names only (EXPO_TOKEN, SENTRY_AUTH_TOKEN, GITHUB_TOKEN). EAS project id is public, fine in repo.
+
+## 9. Known issues and blockers
+
+- Arabic accuracy UNVERIFIED: no per-verse comparison against a second reference; only counts asserted (6236 verses, 604 pages, 30 juz, 60 hizb, 558 ruku). text_indopak is a Tanzil "simple-clean" placeholder, not IndoPak orthography.
+- KFGQPC IndoPak font unobtainable from ~15+ public mirrors (404/TLS timeout); Amiri Quran is a Naskh Quran font, NOT IndoPak style. The user explicitly wants IndoPak look.
+- verses.line_no is sequential placeholder; render-assert SKIPPED (status "skipped-no-kfgqpc"); 15-line fidelity unproven. Hizb label shows hizb_no 1..60 [UNCERTAIN whether matches printed convention].
+- eas.json `prebuildCommand: "pnpm fonts:fetch && pnpm db:build"` on preview/production: believed to be misuse (that key customizes `expo prebuild`; use the `eas-build-post-install` npm script hook instead) [UNCERTAIN, unverified]. Fonts/DB are gitignored, so cloud EAS builds will lack them unless fetched. Dev-client builds read assets from the local Metro server so they work locally.
+- ci.yml runs `pnpm fonts:fetch` and `pnpm db:build` with continue-on-error.
+- Release flow quirks: release-please PRs sometimes get no CI until closed+reopened; releases are created as drafts and must be published manually (`gh release edit vX --draft=false --target main`). Tag v0.1.0 missing. app.config.ts `version` is still '0.1.0' while package.json is 0.3.0.
+- pnpm audit: 14 transitive advisories (xmldom via @expo/plist), informational only. expo-doctor 14/17.
+- No full Xcode and no Android SDK on the Mac (only CommandLineTools): cannot build native locally; use EAS cloud (free tier ~30 builds/month) or Expo web.
+- No tests exist; Phase 2 perf (60fps, Pixel 4a, 2GB RAM) never measured.
+- Local plan file ~/.claude/plans/fetch-this-design-file-composed-willow.md is MISSING on disk (recovered from the raw transcript into ~/.cursor/projects/noor/recovered/fetch-this-design-file-composed-willow.R2.md; condensed in CODE_REFERENCE.md/DECISIONS.md).
